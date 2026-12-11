@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PatientProfile } from '../types/episode';
 import { useTheme } from './ThemeContext';
-import { api, ApiError, setSignedOutHandler, type Me, type OtpSent, type SignInOutcome } from '../lib/api';
+import { api, ApiError, setSignedOutHandler, type LinkCodeSent, type Me, type OtpSent, type SignInOutcome } from '../lib/api';
 
 /**
  * Where the visitor is in signing in. The portal's session cookie decides it: someone already signed in to Patient 360
@@ -28,6 +28,12 @@ function takeInviteCode(): string | null {
   return code.trim() || null;
 }
 
+/** The code of a permanent tracker link (…/t/<code>), or null on any other address. */
+const readLinkCode = (): string | null => /\/t\/([A-Za-z0-9]{10})\/?$/.exec(window.location.pathname)?.[1] ?? null;
+
+/** Leaves the link's address for the app's own, once it has done its job. */
+const clearLinkAddress = () => window.history.replaceState(window.history.state, '', import.meta.env.BASE_URL);
+
 const nationalNumber = (e164: string) => e164.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
 
 interface AuthContextType {
@@ -35,6 +41,12 @@ interface AuthContextType {
   me: Me | null;
   /** Set when the visitor came from a tracker invite link that no longer signs in. */
   invite: InviteFallback | null;
+  /** Set when the visitor opened a permanent tracker link and is not signed in yet. */
+  linkCode: string | null;
+  sendLinkCode: () => Promise<LinkCodeSent>;
+  verifyLinkCode: (code: string) => Promise<void>;
+  /** Gives up on the link and shows the usual sign-in. */
+  leaveLink: () => void;
   /** The patient whose records are open (empty until signed in and chosen). */
   patient: PatientProfile;
   sendCode: (mobile: string) => Promise<OtpSent>;
@@ -53,6 +65,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [phase, setPhase] = useState<AuthPhase>('loading');
   const [me, setMe] = useState<Me | null>(null);
   const [invite, setInvite] = useState<InviteFallback | null>(null);
+  const [linkCode, setLinkCode] = useState<string | null>(readLinkCode);
   const { syncFromAccount } = useTheme();
   // The invite link being redeemed, if any. Every look at the session waits for it, so the sign-in screen never opens
   // before the link has signed the person in or said which number it was for (React runs the first effect twice in
@@ -116,6 +129,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [reload]);
 
+  const leaveLink = useCallback(() => {
+    clearLinkAddress();
+    setLinkCode(null);
+  }, []);
+
+  // Signed in (just now, or already when the link was opened): the link has done its job.
+  useEffect(() => {
+    if (linkCode && me) leaveLink();
+  }, [linkCode, me, leaveLink]);
+
+  const sendLinkCode = useCallback(() => api.post<LinkCodeSent>('/auth/link/send', { link: linkCode }), [linkCode]);
+
+  const verifyLinkCode = useCallback(
+    async (code: string) => {
+      await api.post('/auth/link/verify', { link: linkCode, code });
+      await reload();
+    },
+    [linkCode, reload],
+  );
+
   const sendCode = useCallback((mobile: string) => api.post<OtpSent>('/auth/otp/send', { mobile }), []);
 
   const verifyCode = useCallback(
@@ -150,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [me]);
 
   return (
-    <AuthContext.Provider value={{ phase, me, invite, patient, sendCode, verifyCode, choosePatient, reload, logout }}>
+    <AuthContext.Provider value={{ phase, me, invite, linkCode, sendLinkCode, verifyLinkCode, leaveLink, patient, sendCode, verifyCode, choosePatient, reload, logout }}>
       {children}
     </AuthContext.Provider>
   );

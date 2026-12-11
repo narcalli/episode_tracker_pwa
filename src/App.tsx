@@ -11,6 +11,7 @@ import { CareFooter } from './components/CareFooter';
 import { recordTrackerOpen } from './utils/trackerViews';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { LoginScreen } from './components/auth/LoginScreen';
+import { LinkScreen } from './components/auth/LinkScreen';
 import { PatientPicker } from './components/auth/PatientPicker';
 import { ConsentScreen } from './components/auth/ConsentScreen';
 import { LoadingScreen, OfflineScreen } from './components/auth/StatusScreens';
@@ -113,14 +114,14 @@ const EpisodeTrackerMain: React.FC = () => {
 
 /** Signed-in patients see the tracker; everyone else sees the step they are on (sign in, pick patient, consent). */
 const AuthGate: React.FC = () => {
-  const { phase } = useAuth();
+  const { phase, linkCode } = useAuth();
   switch (phase) {
     case 'loading':
       return <LoadingScreen />;
     case 'offline':
       return <OfflineScreen />;
     case 'signed_out':
-      return <LoginScreen />;
+      return linkCode ? <LinkScreen /> : <LoginScreen />;
     case 'choose':
       return <PatientPicker />;
     case 'consent':

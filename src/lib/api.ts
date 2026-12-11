@@ -70,6 +70,11 @@ export interface OtpSent {
   expiresInSeconds: number;
 }
 
+/** A code sent for a permanent tracker link: only the number's last 4 digits are known here. */
+export interface LinkCodeSent extends OtpSent {
+  mobileLast4: string;
+}
+
 /** What comes next after a sign-in call. "done": the session cookie is set. The other steps are for staff and admins. */
 export type SignInOutcome =
   | { next: 'done' }
