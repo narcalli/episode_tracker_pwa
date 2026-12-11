@@ -8,6 +8,7 @@ import { CompactMilestoneTile } from './components/CompactMilestoneTile';
 import { MilestoneModal } from './components/MilestoneModal';
 import { FloatingSettings } from './components/FloatingSettings';
 import { CareFooter } from './components/CareFooter';
+import { UltrasoundReports } from './components/UltrasoundReports';
 import { recordTrackerOpen } from './utils/trackerViews';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -36,6 +37,8 @@ const EpisodeTrackerMain: React.FC = () => {
         <CompactMast />
 
         {load === 'ready' && <EpisodePicker />}
+
+        <UltrasoundReports />
 
         {/* Active Filter Notification Pill (if filtered) */}
         {isFiltered && (
